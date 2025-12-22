@@ -1,63 +1,428 @@
+"use client";
+
+import {
+  Link as LinkIconLucide,
+  Copy,
+  ExternalLink,
+  Link as LinkIcon,
+  CircleAlert,
+  SquareArrowOutUpRight,
+} from "lucide-react";
 import Image from "next/image";
+import LinkNext from "next/link";
+import { FormEvent, useState, useEffect } from "react";
+import ThemeToggle from "../components/theme-toggle";
+import { supabase } from "../lib/supabaseClient";
+import AuthModal from "@/components/auth";
+import { nanoid } from "nanoid";
+import { getGravatarUrl } from "@/lib/utils";
 
 export default function Home() {
+  const [url, setUrl] = useState("");
+  const [customLink, setCustomLink] = useState("");
+  const [isPremium, setIsPremium] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [shortenedUrl, setShortenedUrl] = useState("");
+  const [urlError, setUrlError] = useState("");
+  const [customLinkError, setCustomLinkError] = useState("");
+
+  const [user, setUser] = useState<any>(null);
+  const [showAuth, setShowAuth] = useState(false);
+
+  useEffect(() => {
+    const fetchUserAndPremium = async () => {
+      const { data: userData } = await supabase.auth.getUser();
+      setUser(userData.user);
+
+      if (userData.user) {
+        const { data: premiumData, error } = await supabase
+          .from("premium")
+          .select("premium")
+          .eq("id", userData.user.id)
+          .single();
+
+        if (error) {
+          setIsPremium(false);
+          console.error("Error fetching premium status:", error);
+        } else {
+          setIsPremium(premiumData?.premium || false);
+        }
+      }
+    };
+
+    fetchUserAndPremium();
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      async (_event, session) => {
+        setUser(session?.user ?? null);
+
+        if (session?.user) {
+          const { data: premiumData, error } = await supabase
+            .from("premium")
+            .select("premium")
+            .eq("id", session.user.id)
+            .single();
+
+          setIsPremium(premiumData?.premium || false);
+        } else {
+          setIsPremium(false);
+        }
+      }
+    );
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setUser(null);
+    setIsPremium(false);
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+
+    setLoading(true);
+    setUrlError("");
+    setCustomLinkError("");
+    setShortenedUrl("");
+
+    // Validation URL
+    if (!url.trim()) {
+      setUrlError("Please enter a valid URL.");
+      setLoading(false);
+      return;
+    }
+    if (url.length < 5) {
+      setUrlError("URL is too short.");
+      setLoading(false);
+      return;
+    }
+    if (!url.startsWith("http://") && !url.startsWith("https://")) {
+      setUrlError("URL must start with http:// or https://");
+      setLoading(false);
+      return;
+    }
+
+    // Validation Custom Link
+    if (customLink && !/^[a-zA-Z0-9-_]+$/.test(customLink)) {
+      setCustomLinkError(
+        "Custom link can only contain letters, numbers, hyphens, and underscores."
+      );
+      setLoading(false);
+      return;
+    }
+    if (customLink && customLink.length < 3) {
+      setCustomLinkError("Custom link must be at least 3 characters long.");
+      setLoading(false);
+      return;
+    }
+    if (customLink && customLink.length > 30) {
+      setCustomLinkError("Custom link cannot exceed 30 characters.");
+      setLoading(false);
+      return;
+    }
+    if (!isPremium && customLink) {
+      setCustomLinkError(
+        "Custom links are available for Premium members only."
+      );
+      setLoading(false);
+      return;
+    }
+
+    const { data: existingData } = await supabase
+      .from("links")
+      .select("short_code, custom")
+      .eq("original_url", url.trim());
+
+    if (existingData) {
+      for (const item of existingData) {
+        if (!item.custom) {
+          setShortenedUrl(`https://nova.libnaus.fr/${item.short_code}`);
+          setLoading(false);
+          return;
+        }
+      }
+    }
+
+    if (customLink && !isPremium) {
+      const { data: codeData } = await supabase
+        .from("links")
+        .select("short_code")
+        .eq("short_code", customLink)
+        .single();
+      if (codeData) {
+        setCustomLinkError("Custom code is already taken.");
+        setLoading(false);
+        return;
+      }
+    }
+
+    const { data, error } = await supabase
+      .from("links")
+      .insert([{ original_url: url, short_code: customLink || nanoid(6) }])
+      .select();
+
+    if (error) {
+      setUrlError(error.message);
+    } else {
+      setShortenedUrl(`https://nova.libnaus.fr/${data[0].short_code}`);
+    }
+    setLoading(false);
+  };
+
+  const copyToClipboard = () => {
+    if (shortenedUrl) navigator.clipboard.writeText(shortenedUrl);
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="relative flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-black overflow-hidden">
+      {showAuth && (
+        <AuthModal
+          onLogin={() => setShowAuth(true)}
+          onClose={() => setShowAuth(false)}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+      )}
+
+      <div className="absolute inset-0 -z-10">
+        <div className="absolute left-1/2 top-1/2 h-150 w-150 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#4F5EFE]/20 blur-[120px]" />
+      </div>
+
+      <div className="relative flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-black overflow-hidden"></div>
+      <div className="absolute top-4 right-4 flex items-center gap-3 z-50">
+        <ThemeToggle />
+        {user ? (
+          <div className="flex items-center gap-3 rounded-full bg-white/70 dark:bg-zinc-900/70 backdrop-blur-xl border border-black/5 dark:border-white/10 px-4 py-2 shadow-sm">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#4F5EFE]/15 text-[#4F5EFE] font-semibold text-sm">
+              <Image
+                src={getGravatarUrl(user.email, 36)}
+                alt="User Avatar"
+                width={36}
+                height={36}
+                className="rounded-full"
+              />
+            </div>
+
+            <div className="flex flex-col leading-tight">
+              <span className="text-sm font-medium text-zinc-900 dark:text-white max-w-35 truncate">
+                {user.user_metadata?.username || user.email}
+              </span>
+              <span
+                className={`text-[11px] font-medium ${
+                  isPremium
+                    ? "text-[#FFC923]"
+                    : "text-zinc-500 dark:text-zinc-400"
+                }`}
+              >
+                {isPremium ? (
+                  <div className="flex items-center gap-1">
+                    <svg
+                      width="12"
+                      viewBox="0 0 800 518"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <path
+                        d="M421.565 5.16027C431.503 10.2027 439.339 18.5928 443.589 28.8706L532.899 244.828L716.337 21.3116C732.67 1.40996 762.298 -1.68893 782.514 14.3899C793.572 23.1849 800 36.43 800 50.425V448.158C800 486.536 768.396 517.647 729.412 517.647H70.5882C31.6035 517.647 0 486.536 0 448.158V50.4142C0 24.829 21.0689 4.08821 47.0588 4.08821C61.2736 4.08821 74.7255 10.4136 83.6598 21.2976L267.147 244.827L356.417 28.8767C365.746 6.30709 391.095 -5.10167 414.284 2.1936L417.742 3.42903L421.565 5.16027Z"
+                        fill="url(#paint0_linear_860_1994)"
+                      />
+                      <defs>
+                        <linearGradient
+                          id="paint0_linear_860_1994"
+                          x1="40000"
+                          y1="0"
+                          x2="40000"
+                          y2="51764.7"
+                          gradientUnits="userSpaceOnUse"
+                        >
+                          <stop stopColor="#FFC923" />
+                          <stop offset="1" stopColor="#FFAD41" />
+                        </linearGradient>
+                      </defs>
+                    </svg>
+                    Premium member
+                  </div>
+                ) : (
+                  "Free account"
+                )}
+              </span>
+            </div>
+
+            <div className="h-6 w-px bg-zinc-200 dark:bg-zinc-700 mx-1" />
+
+            <button
+              onClick={handleLogout}
+              className="text-xs text-zinc-500 hover:text-red-500 transition font-medium cursor-pointer"
+            >
+              Logout
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => setShowAuth(true)}
+            className="px-4 py-2 rounded-full bg-[#4F5EFE] text-white text-sm font-medium hover:brightness-110 transition"
+          >
+            Login / Register
+          </button>
+        )}
+      </div>
+
+      <div className="absolute inset-0 -z-10">
+        <div className="absolute left-1/2 top-1/2 h-150 w-150 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#4F5EFE]/20 blur-[120px]" />
+      </div>
+
+      <main className="w-full max-w-xl rounded-3xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl p-10 border border-black/5 dark:border-white/10">
+        <div className="mb-10 flex justify-center">
+          <Image
+            src="/logo_text.svg"
+            alt="Nova"
+            width={180}
+            height={40}
+            priority
+          />
+        </div>
+
+        <div className="mb-10 text-center">
+          <h1 className="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-white">
+            Shorten your links.
+            <br />
+            <span className="text-[#4F5EFE]">At the speed of light.</span>
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="mt-4 text-base text-zinc-600 dark:text-zinc-400">
+            Nova turns long, messy URLs into clean and shareable links in
+            seconds.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3 relative">
+          <div className="relative flex flex-col">
+            <div className="relative flex items-center">
+              <LinkIcon className="absolute left-3 w-5 h-5 text-zinc-400 dark:text-zinc-300" />
+              <input
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="Paste your long link here..."
+                className={`h-12 w-full pl-10 rounded-xl border ${
+                  urlError
+                    ? "border-red-500"
+                    : "border-zinc-200 dark:border-zinc-700"
+                } bg-white dark:bg-zinc-800 px-4 text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#4F5EFE]`}
+              />
+            </div>
+            {urlError && (
+              <p className="text-red-500 text-xs mt-1">{urlError}</p>
+            )}
+          </div>
+
+          <div className="relative flex items-center">
+            <span className="absolute left-4 text-zinc-400 dark:text-zinc-300 select-none">
+              https://nova.libnaus.fr/
+            </span>
+            <input
+              type="text"
+              placeholder="my-custom-link"
+              value={customLink}
+              onChange={(e) => setCustomLink(e.target.value)}
+              disabled={!isPremium}
+              className={`h-12 w-full pl-45 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 text-md text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#4F5EFE] ${
+                !isPremium ? "cursor-not-allowed" : ""
+              }`}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            {customLinkError && (
+              <p className="text-red-500 text-xs mt-1">{customLinkError}</p>
+            )}
+            {!isPremium && (
+              <div className="absolute inset-0.5 flex items-center justify-center gap-2 bg-white/60 dark:bg-black/60 backdrop-blur-sm rounded-xl opacity-0 hover:opacity-100 transition-opacity cursor-not-allowed px-4">
+                <div className="flex items-center gap-2 text-sm text-zinc-800 dark:text-zinc-200 font-semibold">
+                  <svg
+                    width="20"
+                    viewBox="0 0 800 518"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M421.565 5.16027C431.503 10.2027 439.339 18.5928 443.589 28.8706L532.899 244.828L716.337 21.3116C732.67 1.40996 762.298 -1.68893 782.514 14.3899C793.572 23.1849 800 36.43 800 50.425V448.158C800 486.536 768.396 517.647 729.412 517.647H70.5882C31.6035 517.647 0 486.536 0 448.158V50.4142C0 24.829 21.0689 4.08821 47.0588 4.08821C61.2736 4.08821 74.7255 10.4136 83.6598 21.2976L267.147 244.827L356.417 28.8767C365.746 6.30709 391.095 -5.10167 414.284 2.1936L417.742 3.42903L421.565 5.16027Z"
+                      fill="url(#paint0_linear_860_1994)"
+                    />
+                    <defs>
+                      <linearGradient
+                        id="paint0_linear_860_1994"
+                        x1="40000"
+                        y1="0"
+                        x2="40000"
+                        y2="51764.7"
+                        gradientUnits="userSpaceOnUse"
+                      >
+                        <stop stopColor="#FFC923" />
+                        <stop offset="1" stopColor="#FFAD41" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  Premium only
+                </div>
+                <button
+                  type="button"
+                  className="cursor-pointer flex gap-2 bg-[#4F5EFE] text-white px-3 py-1 rounded-lg text-xs font-medium hover:brightness-120 transition"
+                >
+                  Get Premium
+                  <SquareArrowOutUpRight size={16} />
+                </button>
+              </div>
+            )}
+          </div>
+          <button
+            disabled={loading}
+            className="cursor-pointer h-12 w-full rounded-xl bg-[#4F5EFE] text-white font-medium transition hover:brightness-110 flex items-center justify-center gap-2"
           >
-            Documentation
-          </a>
+            {loading ? "Shortening..." : "Shorten Link"}
+          </button>
+        </form>
+
+        <div className="mt-8 p-4 rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-800/50 min-h-15 flex flex-col items-center justify-center gap-3">
+          {shortenedUrl ? (
+            <div className="flex flex-col items-center gap-3 w-full animate-in fade-in slide-in-from-bottom-2">
+              <span className="font-medium text-[#4F5EFE] break-all text-center">
+                {shortenedUrl}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  onClick={copyToClipboard}
+                  className="p-2 rounded-lg bg-zinc-200 dark:bg-zinc-700 hover:bg-zinc-300 dark:hover:bg-zinc-600 transition"
+                >
+                  <Copy size={18} />
+                </button>
+                <a
+                  href={shortenedUrl}
+                  target="_blank"
+                  className="p-2 rounded-lg bg-[#4F5EFE] text-white hover:brightness-110 transition"
+                >
+                  <ExternalLink size={18} />
+                </a>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm text-zinc-500 flex items-center gap-2">
+                <LinkIconLucide className="w-4 h-4" />
+                Paste a link to shorten it.
+              </p>
+            </>
+          )}
+        </div>
+
+        <div className="mt-10 text-center text-xs text-zinc-400">
+          &copy; {new Date().getFullYear()} Nova - Libnaus Studio - Developed by{" "}
+          <LinkNext
+            href="https://bento.me/axeno"
+            className="underline hover:text-zinc-600 dark:hover:text-zinc-300"
+            target="_blank"
+          >
+            Axeno
+          </LinkNext>{" "}
+          .
         </div>
       </main>
     </div>
