@@ -49,7 +49,7 @@ export default function AuthModal({ onLogin, onClose }: AuthModalProps) {
 
     const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
-    if (!passwordRegex.test(password)) {
+    if (isRegister && !passwordRegex.test(password)) {
       setError(
         "Password must be at least 8 characters long and include uppercase, lowercase, number."
       );
