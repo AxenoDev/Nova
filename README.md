@@ -34,3 +34,10 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## License
+
+All contents located in the /public directory, including files, assets, and media, are © 2025 Timeo Bavart.
+All rights reserved. No part of these materials may be copied, distributed, or used without explicit permission from the copyright holder.
+
+The source code of this project is licensed under the [GNU General Public License v3.0](LICENSE).
