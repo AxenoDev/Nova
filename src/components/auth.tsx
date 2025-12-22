@@ -55,7 +55,6 @@ export default function AuthModal({ onLogin, onClose }: AuthModalProps) {
           options: { data: { username } },
         });
         if (error) setError(error.message);
-        else alert("Registered! Check your email.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email,
@@ -73,15 +72,12 @@ export default function AuthModal({ onLogin, onClose }: AuthModalProps) {
 
   return (
     <div className="fixed inset-0 flex items-center justify-center z-50">
-      {/* Fond flou */}
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose} // ferme le modal en cliquant sur le fond
+        onClick={onClose}
       />
 
-      {/* Modal */}
       <div className="relative bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl p-8 rounded-3xl w-full max-w-md flex flex-col gap-6 border border-black/5 dark:border-white/10 shadow-lg animate-in fade-in slide-in-from-bottom-2 z-10">
-        {/* Croix de fermeture */}
         <button
           onClick={onClose}
           className="absolute top-4 right-4 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition"
