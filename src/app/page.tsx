@@ -348,7 +348,7 @@ export default function Home() {
 
           <div className="relative flex items-center">
             <span className="absolute left-4 text-zinc-400 dark:text-zinc-300 select-none">
-              {baseUrl}/
+              {baseUrl.replace("www.", "")}/
             </span>
             <input
               type="text"
