@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Link as LinkIcon } from "lucide-react";
+import { ArrowLeft, LinkIcon } from "lucide-react";
 
 export default function NotFound() {
   return (
@@ -13,18 +13,12 @@ export default function NotFound() {
 
       <div className="w-full max-w-md bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl p-10 rounded-3xl border border-black/5 dark:border-white/10 text-center">
         <Image
-          src="/logo_text.svg"
+          src="/404.svg"
           alt="Nova"
           width={160}
           height={40}
           className="mx-auto mb-8"
         />
-
-        <div className="flex justify-center mb-6">
-          <div className="p-4 rounded-full bg-[#4F5EFE]/10 text-[#4F5EFE]">
-            <LinkIcon size={32} />
-          </div>
-        </div>
 
         <h1 className="text-3xl font-semibold text-zinc-900 dark:text-white">
           Link not found

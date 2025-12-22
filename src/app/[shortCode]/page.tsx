@@ -1,29 +1,31 @@
-"use client";
-
-import { useEffect } from "react";
-import { notFound } from "next/navigation";
-import Loading from "./loading";
+import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
 
 type Props = {
   params: Promise<{ shortCode: string }>;
 };
 
-export default function RedirectPage({ params }: Props) {
-  useEffect(() => {
-    const doRedirect = async () => {
-      try {
-        const { shortCode } = await params;
-        if (!shortCode) {
-          notFound();
-        }
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        window.location.replace(`/api/links/${shortCode}`);
-      } catch {
-        notFound();
-      }
-    };
-    void doRedirect();
-  }, [params]);
+export default async function RedirectPage({ params }: Props) {
+  const { shortCode } = await params;
 
-  return <Loading />;
+  const headersList = await headers();
+  const host = headersList.get("host");
+  const protocol = headersList.get("x-forwarded-proto") || "http";
+  const baseUrl = `${protocol}://${host}`;
+
+  const res = await fetch(`${baseUrl}/api/links/${shortCode}`, {
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    notFound();
+  }
+
+  const data = await res.json();
+
+  if (data.original_url) {
+    redirect(data.original_url);
+  }
+
+  notFound();
 }

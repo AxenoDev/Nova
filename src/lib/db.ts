@@ -1,5 +1,9 @@
 import mysql from 'mysql2/promise';
 
+declare global {
+    var __mysqlPool: mysql.Pool | undefined;
+}
+
 const pool = mysql.createPool({
     host: process.env.DB_HOST || 'localhost',
     port: parseInt(process.env.DB_PORT || '3306'),
@@ -7,9 +11,11 @@ const pool = mysql.createPool({
     password: process.env.DB_PASSWORD || 'password',
     database: process.env.DB_NAME || 'nova',
     waitForConnections: true,
-    connectionLimit: 10,
+    connectionLimit: 5,
     queueLimit: 0,
 });
+
+if (!global.__mysqlPool) global.__mysqlPool = pool;
 
 export async function getConnection() {
     return pool.getConnection();
