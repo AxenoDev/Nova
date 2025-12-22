@@ -36,3 +36,28 @@ export async function isDisposableEmail(email: string) {
     return true;
   }
 }
+
+export async function isBlockedDomain(url: string): Promise<boolean> {
+  try {
+    const parsed = new URL(url).hostname;
+
+    const sources = [
+      'https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts',
+      'https://raw.githubusercontent.com/phishdestroy/destroylist/main/list.txt',
+      'https://raw.githubusercontent.com/flinteger/dnss-blocklists/release/blocklists/malicious.domains.txt',
+      'https://lists.cyberhost.uk/malware_domains_only.txt'
+    ];
+
+    for (const src of sources) {
+      const res = await fetch(src);
+      const text = await res.text();
+      const domains = text.split('\n').map(d => d.trim().toLowerCase());
+      if (domains.includes(parsed)) return true;
+    }
+
+    return false;
+  } catch (error) {
+    console.error('Error checking blocklists:', error);
+    return false;
+  }
+}

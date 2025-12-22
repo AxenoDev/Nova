@@ -15,7 +15,7 @@ import ThemeToggle from "../components/theme-toggle";
 import { supabase } from "../lib/supabaseClient";
 import AuthModal from "@/components/auth";
 import { nanoid } from "nanoid";
-import { getGravatarUrl } from "@/lib/utils";
+import { getGravatarUrl, isBlockedDomain } from "@/lib/utils";
 
 export default function Home() {
   const [url, setUrl] = useState("");
@@ -89,7 +89,6 @@ export default function Home() {
     setCustomLinkError("");
     setShortenedUrl("");
 
-    // Validation URL
     if (!url.trim()) {
       setUrlError("Please enter a valid URL.");
       setLoading(false);
@@ -106,7 +105,12 @@ export default function Home() {
       return;
     }
 
-    // Validation Custom Link
+    if (await isBlockedDomain(url)) {
+      setUrlError("The provided URL is from a blocked domain.");
+      setLoading(false);
+      return;
+    }
+
     if (customLink && !/^[a-zA-Z0-9-_]+$/.test(customLink)) {
       setCustomLinkError(
         "Custom link can only contain letters, numbers, hyphens, and underscores."
