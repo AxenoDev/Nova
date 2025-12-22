@@ -1,26 +1,29 @@
 "use client";
 
-import { supabase } from "@/lib/supabaseClient";
-import { redirect, notFound } from "next/navigation";
+import { useEffect } from "react";
+import { notFound } from "next/navigation";
+import Loading from "./loading";
 
 type Props = {
   params: Promise<{ shortCode: string }>;
 };
 
-export default async function RedirectPage({ params }: Props) {
-  const { shortCode } = await params;
+export default function RedirectPage({ params }: Props) {
+  useEffect(() => {
+    const doRedirect = async () => {
+      try {
+        const { shortCode } = await params;
+        if (!shortCode) {
+          notFound();
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        window.location.replace(`/api/links/${shortCode}`);
+      } catch {
+        notFound();
+      }
+    };
+    void doRedirect();
+  }, [params]);
 
-  const { data, error } = await supabase
-    .from("links")
-    .select("original_url")
-    .eq("short_code", shortCode)
-    .single();
-
-  if (error || !data) {
-    notFound();
-  }
-
-  await new Promise((r) => setTimeout(r, 2000));
-
-  redirect(data.original_url);
+  return <Loading />;
 }

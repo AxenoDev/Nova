@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { supabase } from "../lib/supabaseClient";
 import { isDisposableEmail, isValidEmail } from "@/lib/utils";
 import { X } from "lucide-react";
 
@@ -58,22 +57,28 @@ export default function AuthModal({ onLogin, onClose }: AuthModalProps) {
     }
 
     try {
-      if (isRegister) {
-        const { error } = await supabase.auth.signUp({
+      const endpoint = isRegister ? "/api/auth/register" : "/api/auth/login";
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
           email,
           password,
-          options: { data: { username } },
-        });
-        if (error) setError(error.message);
+          ...(isRegister && { username }),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.error || "An error occurred");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (error) setError(error.message);
-        else onLogin();
+        onLogin();
       }
-    } catch {
+    } catch (err) {
       setError("Unexpected error occurred");
     } finally {
       setLoading(false);

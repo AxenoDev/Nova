@@ -10,11 +10,9 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import LinkNext from "next/link";
-import { FormEvent, useState, useEffect } from "react";
+import { FormEvent, useState, useEffect, useRef } from "react";
 import ThemeToggle from "../components/theme-toggle";
-import { supabase } from "../lib/supabaseClient";
 import AuthModal from "@/components/auth";
-import { nanoid } from "nanoid";
 import { getGravatarUrl, isBlockedDomain } from "@/lib/utils";
 
 export default function Home() {
@@ -25,6 +23,8 @@ export default function Home() {
   const [shortenedUrl, setShortenedUrl] = useState("");
   const [urlError, setUrlError] = useState("");
   const [customLinkError, setCustomLinkError] = useState("");
+  const prefixRef = useRef<HTMLSpanElement | null>(null);
+  const [prefixPadding, setPrefixPadding] = useState<number>(0);
 
   const [user, setUser] = useState<any>(null);
   const [showAuth, setShowAuth] = useState(false);
@@ -39,55 +39,61 @@ export default function Home() {
   const baseUrl = getCurrentUrl().replace(/\/$/, "");
 
   useEffect(() => {
-    const fetchUserAndPremium = async () => {
-      const { data: userData } = await supabase.auth.getUser();
-      setUser(userData.user);
+    const el = prefixRef.current;
+    if (!el) return;
 
-      if (userData.user) {
-        const { data: premiumData, error } = await supabase
-          .from("premium")
-          .select("premium")
-          .eq("id", userData.user.id)
-          .single();
-
-        if (error) {
-          setIsPremium(false);
-          console.error("Error fetching premium status:", error);
-        } else {
-          setIsPremium(premiumData?.premium || false);
-        }
-      }
+    const compute = () => {
+      const rect = el.getBoundingClientRect();
+      const TOTAL_LEFT_OFFSET = 16;
+      setPrefixPadding(Math.ceil(rect.width + TOTAL_LEFT_OFFSET));
     };
 
-    fetchUserAndPremium();
+    compute();
 
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        setUser(session?.user ?? null);
-
-        if (session?.user) {
-          const { data: premiumData, error } = await supabase
-            .from("premium")
-            .select("premium")
-            .eq("id", session.user.id)
-            .single();
-
-          setIsPremium(premiumData?.premium || false);
-        } else {
-          setIsPremium(false);
-        }
-      }
-    );
-
+    const ro = new ResizeObserver(() => compute());
+    ro.observe(el);
+    window.addEventListener("resize", compute);
     return () => {
-      listener.subscription.unsubscribe();
+      ro.disconnect();
+      window.removeEventListener("resize", compute);
     };
+  }, [baseUrl]);
+
+  useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        const response = await fetch("/api/auth/me");
+        const data = await response.json();
+
+        if (data.user) {
+          setUser(data.user);
+          setIsPremium(data.user.is_premium);
+        } else {
+          setUser(null);
+          setIsPremium(false);
+        }
+      } catch (error) {
+        console.error("Error fetching user:", error);
+        setUser(null);
+        setIsPremium(false);
+      }
+    };
+
+    fetchUser();
+
+    const interval = setInterval(fetchUser, 60000);
+
+    return () => clearInterval(interval);
   }, []);
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
-    setUser(null);
-    setIsPremium(false);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      setUser(null);
+      setIsPremium(false);
+    } catch (error) {
+      console.error("Error logging out:", error);
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -154,52 +160,31 @@ export default function Home() {
       return;
     }
 
-    const { data: existingData } = await supabase
-      .from("links")
-      .select("short_code, custom")
-      .eq("original_url", url.trim());
-
-    if (existingData) {
-      for (const item of existingData) {
-        if (!item.custom) {
-          setShortenedUrl(`${baseUrl}/${item.short_code}`);
-          setLoading(false);
-          return;
-        }
-      }
-    }
-
-    if (customLink && !isPremium) {
-      const { data: codeData } = await supabase
-        .from("links")
-        .select("short_code")
-        .eq("short_code", customLink)
-        .single();
-      if (codeData) {
-        setCustomLinkError("Custom code is already taken.");
-        setLoading(false);
-        return;
-      }
-    }
-
-    const { data, error } = await supabase
-      .from("links")
-      .insert([
-        {
-          original_url: url,
-          short_code: customLink || nanoid(6),
-          user_id: user ? user.id : null,
-          custom: !!customLink,
+    try {
+      const response = await fetch("/api/links", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
         },
-      ])
-      .select();
+        body: JSON.stringify({ url, customLink }),
+      });
 
-    if (error) {
-      setUrlError(error.message);
-    } else {
-      setShortenedUrl(`${baseUrl}/${data[0].short_code}`);
+      const data = await response.json();
+
+      if (!response.ok) {
+        if (customLink) {
+          setCustomLinkError(data.error);
+        } else {
+          setUrlError(data.error);
+        }
+      } else {
+        setShortenedUrl(`${baseUrl}/${data.short_code}`);
+      }
+    } catch (error) {
+      setUrlError("An unexpected error occurred");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const copyToClipboard = () => {
@@ -347,7 +332,10 @@ export default function Home() {
           </div>
 
           <div className="relative flex items-center">
-            <span className="absolute left-4 text-zinc-400 dark:text-zinc-300 select-none">
+            <span
+              ref={prefixRef}
+              className="absolute left-4 text-zinc-400 dark:text-zinc-300 select-none"
+            >
               {baseUrl.replace("www.", "")}/
             </span>
             <input
@@ -356,9 +344,10 @@ export default function Home() {
               value={customLink}
               onChange={(e) => setCustomLink(e.target.value)}
               disabled={!isPremium}
-              className={`h-12 w-full pl-45 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 text-md text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#4F5EFE] ${
+              className={`h-12 w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 text-md text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#4F5EFE] ${
                 !isPremium ? "cursor-not-allowed" : ""
               }`}
+              style={{ paddingLeft: `${prefixPadding}px` }}
             />
             {customLinkError && (
               <p className="text-red-500 text-xs mt-1">{customLinkError}</p>
