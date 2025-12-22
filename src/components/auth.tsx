@@ -90,7 +90,7 @@ export default function AuthModal({ onLogin, onClose }: AuthModalProps) {
       <div className="relative bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl p-8 rounded-3xl w-full max-w-md flex flex-col gap-6 border border-black/5 dark:border-white/10 shadow-lg animate-in fade-in slide-in-from-bottom-2 z-10">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition"
+          className="absolute top-4 right-4 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition cursor-pointer"
         >
           <X size={20} />
         </button>
