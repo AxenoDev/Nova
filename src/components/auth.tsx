@@ -47,6 +47,16 @@ export default function AuthModal({ onLogin, onClose }: AuthModalProps) {
       return;
     }
 
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+
+    if (!passwordRegex.test(password)) {
+      setError(
+        "Password must be at least 8 characters long and include uppercase, lowercase, number."
+      );
+      setLoading(false);
+      return;
+    }
+
     try {
       if (isRegister) {
         const { error } = await supabase.auth.signUp({
