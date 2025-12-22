@@ -29,6 +29,15 @@ export default function Home() {
   const [user, setUser] = useState<any>(null);
   const [showAuth, setShowAuth] = useState(false);
 
+  function getCurrentUrl() {
+    if (typeof window !== "undefined") {
+      return window.location.href;
+    }
+    return "";
+  }
+
+  const baseUrl = getCurrentUrl().replace(/\/$/, "");
+
   useEffect(() => {
     const fetchUserAndPremium = async () => {
       const { data: userData } = await supabase.auth.getUser();
@@ -105,6 +114,12 @@ export default function Home() {
       return;
     }
 
+    if (url.includes(baseUrl.replace("https://", "").replace("http://", ""))) {
+      setUrlError("You cannot shorten a link from this domain.");
+      setLoading(false);
+      return;
+    }
+
     if (await isBlockedDomain(url)) {
       setUrlError("The provided URL is from a blocked domain.");
       setLoading(false);
@@ -118,16 +133,19 @@ export default function Home() {
       setLoading(false);
       return;
     }
+
     if (customLink && customLink.length < 3) {
       setCustomLinkError("Custom link must be at least 3 characters long.");
       setLoading(false);
       return;
     }
+
     if (customLink && customLink.length > 30) {
       setCustomLinkError("Custom link cannot exceed 30 characters.");
       setLoading(false);
       return;
     }
+
     if (!isPremium && customLink) {
       setCustomLinkError(
         "Custom links are available for Premium members only."
@@ -144,7 +162,7 @@ export default function Home() {
     if (existingData) {
       for (const item of existingData) {
         if (!item.custom) {
-          setShortenedUrl(`https://nova.libnaus.fr/${item.short_code}`);
+          setShortenedUrl(`${baseUrl}/${item.short_code}`);
           setLoading(false);
           return;
         }
@@ -166,13 +184,20 @@ export default function Home() {
 
     const { data, error } = await supabase
       .from("links")
-      .insert([{ original_url: url, short_code: customLink || nanoid(6) }])
+      .insert([
+        {
+          original_url: url,
+          short_code: customLink || nanoid(6),
+          user_id: user ? user.id : null,
+          custom: !!customLink,
+        },
+      ])
       .select();
 
     if (error) {
       setUrlError(error.message);
     } else {
-      setShortenedUrl(`https://nova.libnaus.fr/${data[0].short_code}`);
+      setShortenedUrl(`${baseUrl}/${data[0].short_code}`);
     }
     setLoading(false);
   };
@@ -323,7 +348,7 @@ export default function Home() {
 
           <div className="relative flex items-center">
             <span className="absolute left-4 text-zinc-400 dark:text-zinc-300 select-none">
-              https://nova.libnaus.fr/
+              {baseUrl}/
             </span>
             <input
               type="text"
