@@ -60,7 +60,7 @@ export default function Home() {
   }, [baseUrl]);
 
   useEffect(() => {
-    const fetchUser = async () => {
+    const refreshUser = async () => {
       try {
         const response = await fetch("/api/auth/me");
         const data = await response.json();
@@ -79,9 +79,9 @@ export default function Home() {
       }
     };
 
-    fetchUser();
+    refreshUser();
 
-    const interval = setInterval(fetchUser, 60000);
+    const interval = setInterval(refreshUser, 60000);
 
     return () => clearInterval(interval);
   }, []);
@@ -195,7 +195,24 @@ export default function Home() {
     <div className="relative flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-black overflow-hidden">
       {showAuth && (
         <AuthModal
-          onLogin={() => setShowAuth(false)}
+          onLogin={async () => {
+            setShowAuth(false);
+            try {
+              const response = await fetch("/api/auth/me");
+              const data = await response.json();
+              if (data.user) {
+                setUser(data.user);
+                setIsPremium(data.user.is_premium);
+              } else {
+                setUser(null);
+                setIsPremium(false);
+              }
+            } catch (error) {
+              console.error("Error refreshing user after login:", error);
+              setUser(null);
+              setIsPremium(false);
+            }
+          }}
           onClose={() => setShowAuth(false)}
         />
       )}
