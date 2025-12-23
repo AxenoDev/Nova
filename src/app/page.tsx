@@ -128,6 +128,14 @@ export default function Home() {
       return;
     }
 
+    const urlRegex =
+      /^(https?:\/\/)?([\w-]+(\.[\w-]+)+)(:[0-9]{1,5})?(\/\S*)?$/;
+    if (!urlRegex.test(url)) {
+      setUrlError("Please enter a valid URL.");
+      setLoading(false);
+      return;
+    }
+
     if (await isBlockedDomain(url)) {
       setUrlError("The provided URL is from a blocked domain.");
       setLoading(false);

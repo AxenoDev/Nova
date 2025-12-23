@@ -44,6 +44,14 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        const urlRegex = /^(https?:\/\/)?([\w-]+(\.[\w-]+)+)(:[0-9]{1,5})?(\/\S*)?$/;
+        if (!urlRegex.test(url)) {
+            return NextResponse.json(
+                { error: 'Please enter a valid URL.' },
+                { status: 400 }
+            );
+        }
+
         if (await isBlockedDomain(url)) {
             return NextResponse.json(
                 { error: 'The provided URL is from a blocked domain.' },
