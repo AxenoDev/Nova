@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
 import { executeQuery } from '@/lib/db';
 import { isBlockedDomain } from '@/lib/utils';
 import { nanoid } from 'nanoid';
@@ -7,10 +8,11 @@ import { nanoid } from 'nanoid';
 export async function POST(request: NextRequest) {
     try {
         const token = request.cookies.get('auth_token')?.value;
-        const { url, customLink } = await request.json();
+        const { url, customLink, password, isPrivate, sharedEmails } = await request.json();
 
         let userId = null;
         let isPremium = false;
+        let userEmail = null;
 
         if (token) {
             try {
@@ -20,6 +22,7 @@ export async function POST(request: NextRequest) {
                 );
                 userId = decoded.id;
                 isPremium = decoded.is_premium;
+                userEmail = decoded.email;
             } catch (error) { }
         }
 
@@ -87,9 +90,42 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        if (password && password.length < 4) {
+            return NextResponse.json(
+                { error: 'Password must be at least 4 characters long.' },
+                { status: 400 }
+            );
+        }
+
+        if (isPrivate && !userId) {
+            return NextResponse.json(
+                { error: 'You must be logged in to create private links.' },
+                { status: 401 }
+            );
+        }
+
+        if (isPrivate && (!sharedEmails || sharedEmails.length === 0)) {
+            return NextResponse.json(
+                { error: 'Please provide at least one email address to share with.' },
+                { status: 400 }
+            );
+        }
+
+        if (isPrivate && sharedEmails) {
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            for (const email of sharedEmails) {
+                if (!emailRegex.test(email)) {
+                    return NextResponse.json(
+                        { error: `Invalid email format: ${email}` },
+                        { status: 400 }
+                    );
+                }
+            }
+        }
+
         const existingLinks = (await executeQuery(
-            'SELECT short_code, custom FROM links WHERE original_url = ? LIMIT 1',
-            [url.trim()]
+            'SELECT short_code, custom FROM links WHERE original_url = ? AND user_id = ? AND password_hash IS NULL AND is_private = 0 LIMIT 1',
+            [url.trim(), userId]
         )) as any[];
 
         if (existingLinks && existingLinks.length > 0) {
@@ -118,15 +154,34 @@ export async function POST(request: NextRequest) {
 
         const shortCode = customLink || nanoid(6);
 
-        await executeQuery(
-            'INSERT INTO links (original_url, short_code, custom, user_id) VALUES (?, ?, ?, ?)',
-            [url.trim(), shortCode, !!customLink, userId]
-        );
+        let passwordHash = null;
+        if (password) {
+            passwordHash = await bcrypt.hash(password, 10);
+        }
+
+        const result = await executeQuery(
+            'INSERT INTO links (original_url, short_code, custom, user_id, password_hash, is_private) VALUES (?, ?, ?, ?, ?, ?)',
+            [url.trim(), shortCode, !!customLink, userId, passwordHash, !!isPrivate]
+        ) as any;
+
+        const linkId = result.insertId;
+
+        if (isPrivate && sharedEmails && sharedEmails.length > 0) {
+            const shareValues = sharedEmails.map((email: string) => [linkId, email.toLowerCase().trim()]);
+
+            for (const [lid, email] of shareValues) {
+                await executeQuery(
+                    'INSERT INTO link_shares (link_id, shared_with_email) VALUES (?, ?)',
+                    [lid, email]
+                );
+            }
+        }
 
         return NextResponse.json(
             {
                 short_code: shortCode,
                 custom: !!customLink,
+                protected: !!password || !!isPrivate,
             },
             { status: 201 }
         );

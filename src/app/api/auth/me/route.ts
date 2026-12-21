@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
         );
 
         const users = (await executeQuery(
-            'SELECT id, username, email, is_premium FROM users WHERE id = ?',
+            'SELECT id, username, email, is_premium, rank, created_at, updated_at FROM users WHERE id = ?',
             [decoded.id]
         )) as any[];
 
@@ -30,7 +30,10 @@ export async function GET(request: NextRequest) {
                     id: users[0].id,
                     username: users[0].username,
                     email: users[0].email,
-                    is_premium: users[0].is_premium,
+                    isPremium: users[0].is_premium,
+                    rank: users[0].rank,
+                    created_at: users[0].created_at,
+                    updated_at: users[0].updated_at,
                 },
             },
             { status: 200 }

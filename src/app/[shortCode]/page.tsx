@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { headers } from "next/headers";
+import PasswordPrompt from "@/components/pwd-prompt";
+import PrivateAccessDenied from "@/components/privateaccessdenied";
 
 type Props = {
   params: Promise<{ shortCode: string }>;
@@ -15,9 +17,22 @@ export default async function RedirectPage({ params }: Props) {
 
   const res = await fetch(`${baseUrl}/api/links/${shortCode}`, {
     cache: "no-store",
+    headers: {
+      cookie: headersList.get("cookie") || "",
+    },
   });
 
   if (!res.ok) {
+    const data = await res.json();
+
+    if (data.requiresPassword) {
+      return <PasswordPrompt shortCode={shortCode} />;
+    }
+
+    if (data.isPrivate && (data.requiresAuth || data.accessDenied)) {
+      return <PrivateAccessDenied requiresAuth={data.requiresAuth} />;
+    }
+
     notFound();
   }
 

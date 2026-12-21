@@ -1,4 +1,5 @@
 "use client";
+import Modal from "@/components/modal";
 
 import { useState } from "react";
 import { isDisposableEmail, isValidEmail } from "@/lib/utils";
@@ -94,13 +95,7 @@ export default function AuthModal({ onLogin, onClose }: AuthModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-50 px-4">
-      <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-md"
-        onClick={onClose}
-      />
-
-      <div className="relative bg-white dark:bg-zinc-900 backdrop-blur-xl p-6 sm:p-8 rounded-2xl sm:rounded-3xl w-full max-w-md flex flex-col gap-5 border border-zinc-200/50 dark:border-zinc-700/50 shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-300 z-10">
+    <Modal title="Account" onClose={onClose} className="max-w-md" cardClassName="flex flex-col gap-5 p-6! sm:p-8!">
         <button
           onClick={onClose}
           className="absolute top-3 right-3 sm:top-4 sm:right-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors p-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
@@ -231,7 +226,6 @@ export default function AuthModal({ onLogin, onClose }: AuthModalProps) {
         >
           {isRegister ? "Sign in instead" : "Create a free account"}
         </button>
-      </div>
-    </div>
+    </Modal>
   );
 }
