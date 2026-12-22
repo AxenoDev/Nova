@@ -42,7 +42,7 @@ export default function Home() {
     useEffect(() => setMounted(true), []);
     const theme = mounted && resolvedTheme === "light" ? "light" : "dark";
 
-    const baseUrl = process.env.INTERNAL_URL ?? "http://localhost:3000";
+    const baseUrl = mounted ? window.location.origin : "";
 
     const [url, setUrl] = useState("");
     const [customLink, setCustomLink] = useState("");
@@ -121,7 +121,7 @@ export default function Home() {
             return setUrlError("URL must start with http:// or https://");
         if (!URL_REGEX.test(url)) return setUrlError("Please enter a valid URL.");
 
-        if (url.includes(baseUrl.replace(/^https?:\/\//, ""))) {
+        if (baseUrl && url.includes(baseUrl.replace(/^https?:\/\//, ""))) {
             return setUrlError("You cannot shorten a link from this domain.");
         }
 

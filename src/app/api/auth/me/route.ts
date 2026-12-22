@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
                     id: users[0].id,
                     username: users[0].username,
                     email: users[0].email,
-                    isPremium: users[0].is_premium,
+                    isPremium: Boolean(users[0].is_premium),
                     rank: users[0].rank,
                     created_at: users[0].created_at,
                     updated_at: users[0].updated_at,
