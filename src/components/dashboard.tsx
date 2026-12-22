@@ -10,10 +10,12 @@ import {
     ShieldAlert,
 } from "lucide-react";
 import { User } from "@/types";
+import AdminPanel from "@/components/admin-panel";
 
 interface DashboardModalProps {
     onClose: () => void;
     user: User;
+    onSelfPremiumChange: (isPremium: boolean) => void;
 }
 
 interface UserLink {
@@ -27,7 +29,11 @@ interface UserLink {
 
 type Page = "links" | "admin";
 
-export default function DashboardModal({ onClose, user }: DashboardModalProps) {
+export default function DashboardModal({
+    onClose,
+    user,
+    onSelfPremiumChange,
+}: DashboardModalProps) {
     const [links, setLinks] = useState<UserLink[]>([]);
     const [loading, setLoading] = useState(true);
     const [activePage, setActivePage] = useState<Page>("links");
@@ -54,12 +60,12 @@ export default function DashboardModal({ onClose, user }: DashboardModalProps) {
     }, [activePage]);
 
     return (
-        <Modal title="Dashboard" onClose={onClose} className="h-[calc(100dvh-2rem)] max-w-7xl" cardClassName="flex h-full">
-            <aside className="hidden sm:flex w-64 flex-col border-r border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950">
-                <div className="px-6 py-5 text-lg font-bold">Dashboard</div>
+        <Modal title="Dashboard" onClose={onClose} className="h-[calc(100dvh-2rem)] max-w-7xl" cardClassName="flex h-full flex-col sm:flex-row">
+            <aside className="flex w-full shrink-0 flex-row border-b border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 sm:w-64 sm:flex-col sm:border-b-0 sm:border-r">
+                <div className="hidden px-6 py-5 text-lg font-bold sm:block">Dashboard</div>
 
-                <div className="px-3">
-                    <p className="px-3 mb-1 text-xs font-semibold text-zinc-400 uppercase tracking-wide">
+                <div className="flex-1 px-3 py-2 sm:flex-none sm:py-0">
+                    <p className="mb-1 hidden px-3 text-xs font-semibold uppercase tracking-wide text-zinc-400 sm:block">
                         Dashboard
                     </p>
 
@@ -72,8 +78,8 @@ export default function DashboardModal({ onClose, user }: DashboardModalProps) {
                 </div>
 
                 {user.rank === "admin" && (
-                    <div className="mt-6 px-3">
-                        <p className="px-3 mb-1 text-xs font-semibold text-red-500 uppercase tracking-wide">
+                    <div className="flex-1 px-3 py-2 sm:mt-6 sm:flex-none sm:py-0">
+                        <p className="mb-1 hidden px-3 text-xs font-semibold uppercase tracking-wide text-red-500 sm:block">
                             Administrator
                         </p>
 
@@ -88,7 +94,7 @@ export default function DashboardModal({ onClose, user }: DashboardModalProps) {
                 )}
             </aside>
 
-            <div className="flex-1 flex flex-col">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-zinc-200 dark:border-zinc-700">
                     <h2 className="text-lg sm:text-2xl font-bold flex items-center gap-3">
                         {activePage === "links" && <Link2 className="text-[#4F5EFE]" />}
@@ -106,7 +112,7 @@ export default function DashboardModal({ onClose, user }: DashboardModalProps) {
                     </button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto">
+                <div className="min-h-0 flex-1 overflow-y-auto">
                     {activePage === "links" && (
                         <>
                             {loading ? (
@@ -160,23 +166,10 @@ export default function DashboardModal({ onClose, user }: DashboardModalProps) {
                     )}
 
                     {activePage === "admin" && user.rank === "admin" && (
-                        <div className="p-6 space-y-6">
-                            <div className="rounded-2xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 p-5">
-                                <h3 className="font-semibold text-red-600 mb-1">
-                                    Restricted area
-                                </h3>
-                                <p className="text-sm text-red-500">
-                                    This section is reserved for administrators only.
-                                </p>
-                            </div>
-
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <AdminCard title="User moderation" />
-                                <AdminCard title="Link management" />
-                                <AdminCard title="Global statistics" />
-                                <AdminCard title="System settings" />
-                            </div>
-                        </div>
+                        <AdminPanel
+                            currentUser={user}
+                            onSelfPremiumChange={onSelfPremiumChange}
+                        />
                     )}
                 </div>
             </div>
@@ -210,13 +203,3 @@ function SidebarItem({
     );
 }
 
-function AdminCard({ title }: { title: string }) {
-    return (
-        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 p-4">
-            <h4 className="font-semibold mb-1">{title}</h4>
-            <p className="text-sm text-zinc-500">
-                Placeholder for future admin features.
-            </p>
-        </div>
-    );
-}

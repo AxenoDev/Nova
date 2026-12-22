@@ -226,7 +226,15 @@ export default function Home() {
             )}
 
             {openDashboard && user && (
-                <DashboardModal onClose={() => setOpenDashboard(false)} user={user} />
+                <DashboardModal
+                    onClose={() => setOpenDashboard(false)}
+                    user={user}
+                    onSelfPremiumChange={(isPremium) =>
+                        setUser((current) =>
+                            current ? { ...current, isPremium } : current
+                        )
+                    }
+                />
             )}
 
             <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden="true">
