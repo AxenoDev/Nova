@@ -10,20 +10,32 @@ export async function POST(request: NextRequest) {
         const token = request.cookies.get('auth_token')?.value;
         const { url, customLink, password, isPrivate, sharedEmails } = await request.json();
 
-        let userId = null;
+        let userId: number | null = null;
         let isPremium = false;
-        let userEmail = null;
+        let decoded: jwt.JwtPayload | null = null;
 
         if (token) {
             try {
-                const decoded: any = jwt.verify(
+                const payload = jwt.verify(
                     token,
                     process.env.JWT_SECRET || 'secret'
                 );
-                userId = decoded.id;
-                isPremium = decoded.is_premium;
-                userEmail = decoded.email;
-            } catch (error) { }
+                if (typeof payload !== 'string') decoded = payload;
+            } catch {
+                decoded = null;
+            }
+        }
+
+        if (typeof decoded?.id === 'number') {
+            const users = (await executeQuery(
+                'SELECT id, is_premium FROM users WHERE id = ?',
+                [decoded.id]
+            )) as { id: number; is_premium: boolean | number }[];
+
+            if (users.length > 0) {
+                userId = users[0].id;
+                isPremium = Boolean(users[0].is_premium);
+            }
         }
 
         if (!url || !url.trim()) {
