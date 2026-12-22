@@ -3,7 +3,6 @@
 import { ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import SpotlightCard from "@/components/bits/SpotlightCard";
 
 type Props = {
   title: string;
@@ -26,15 +25,18 @@ export default function Modal({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className={className}>
         <DialogTitle className="sr-only">{title}</DialogTitle>
-        <SpotlightCard
-          theme={resolvedTheme === "light" ? "light" : "dark"}
-          spotlightColor="#4F5EFE"
-          intensity={0.2}
-          spotlightSize={320}
-          className={`p-0! ${cardClassName}`}
+        <div
+          className={`relative isolate overflow-hidden rounded-3xl p-0! ${cardClassName}`}
+          style={{
+            backgroundColor: resolvedTheme === "light" ? "#ffffff" : "#111111",
+            boxShadow:
+              resolvedTheme === "light"
+                ? "0 1px 2px rgba(24, 24, 27, 0.04), 0 18px 40px -20px rgba(24, 24, 27, 0.16)"
+                : "0 24px 48px -24px rgba(0, 0, 0, 0.6)",
+          }}
         >
           {children}
-        </SpotlightCard>
+        </div>
       </DialogContent>
     </Dialog>
   );

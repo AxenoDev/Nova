@@ -14,7 +14,6 @@ import LinkNext from "next/link";
 import { useTheme } from "next-themes";
 import Grainient from "@/components/bits/Grainient";
 import ShinyText from "@/components/bits/ShinyText";
-import SpotlightCard from "@/components/bits/SpotlightCard";
 import StarBorder from "@/components/bits/StarBorder";
 import ClickSpark from "@/components/bits/ClickSpark";
 import { FormEvent, useState, useEffect, useRef } from "react";
@@ -26,6 +25,7 @@ import EmailInput from "@/components/emails-input";
 import { User } from "@/types";
 import { CrownSVG } from "@/components/crown-svg";
 import LegalModal from "@/components/legal-modal";
+import GooeyNav from "@/components/GooeyNav";
 
 type EmailTag = {
     email: string;
@@ -265,8 +265,8 @@ export default function Home() {
                             </span>
                             <span
                                 className={`text-[10px] sm:text-[11px] font-medium ${user.isPremium
-                                        ? "text-[#FFC923]"
-                                        : "text-zinc-500 dark:text-zinc-400"
+                                    ? "text-[#FFC923]"
+                                    : "text-zinc-500 dark:text-zinc-400"
                                     }`}
                             >
                                 {user.isPremium ? (
@@ -312,12 +312,8 @@ export default function Home() {
             </div>
 
             <main className="w-full max-w-xl mt-12 sm:mt-0">
-                <SpotlightCard
-                    theme={theme}
-                    spotlightColor="#4F5EFE"
-                    intensity={0.22}
-                    spotlightSize={320}
-                    className="p-6! sm:p-10!"
+                <div
+                    className="relative isolate overflow-hidden rounded-3xl border border-zinc-900/10 bg-white/80 p-6! shadow-xl backdrop-blur-md dark:border-white/10 dark:bg-[#111111]/80 sm:p-10!"
                 >
                     <div className="mb-8 flex">
                         <Image
@@ -358,8 +354,8 @@ export default function Home() {
                                     onChange={(e) => setUrl(e.target.value)}
                                     placeholder="Paste your long link here..."
                                     className={`h-11 sm:h-12 w-full pl-9 sm:pl-10 rounded-xl border ${urlError
-                                            ? "border-red-500"
-                                            : "border-zinc-200 dark:border-zinc-700"
+                                        ? "border-red-500"
+                                        : "border-zinc-200 dark:border-zinc-700"
                                         } bg-white dark:bg-zinc-800 px-4 text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#4F5EFE]`}
                                 />
                             </div>
@@ -424,53 +420,43 @@ export default function Home() {
                                 Protection options (optional)
                             </p>
 
-                            <div className="flex gap-1 mb-3 rounded-xl bg-zinc-100 dark:bg-white/5 p-1">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setProtectionType("none");
-                                        setPassword("");
-                                        setSharedEmails([]);
-                                    }}
-                                    className={`flex-1 h-10 rounded-lg transition cursor-pointer font-medium text-sm flex items-center justify-center gap-2 ${protectionType === "none"
-                                            ? "bg-[#4F5EFE] text-white"
-                                            : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-white/10"
-                                        }`}
-                                >
-                                    No Protection
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setProtectionType("password");
-                                        setSharedEmails([]);
-                                    }}
-                                    className={`flex-1 h-10 rounded-lg transition cursor-pointer font-medium text-sm flex items-center justify-center gap-2 ${protectionType === "password"
-                                            ? "bg-[#4F5EFE] text-white"
-                                            : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-white/10"
-                                        }`}
-                                >
-                                    <Lock size={16} />
-                                    Password
-                                </button>
-
-                                {user && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
+                            <div className="mb-3 flex gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-white/5">
+                                <GooeyNav
+                                    items={[
+                                        { label: "No Protection" },
+                                        { label: "Password", icon: <Lock size={16} /> },
+                                        ...(user ? [{ label: "Private", icon: <Mail size={16} /> }] : []),
+                                    ]}
+                                    activeIndex={
+                                        protectionType === "none"
+                                            ? 0
+                                            : protectionType === "password"
+                                                ? 1
+                                                : user
+                                                    ? 2
+                                                    : 0
+                                    }
+                                    onChange={(index) => {
+                                        if (index === 0) {
+                                            setProtectionType("none");
+                                            setPassword("");
+                                            setSharedEmails([]);
+                                        } else if (index === 1) {
+                                            setProtectionType("password");
+                                            setSharedEmails([]);
+                                        } else {
                                             setProtectionType("private");
                                             setPassword("");
-                                        }}
-                                        className={`flex-1 h-10 rounded-lg transition cursor-pointer font-medium text-sm flex items-center justify-center gap-2 ${protectionType === "private"
-                                                ? "bg-[#4F5EFE] text-white"
-                                                : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-white/10"
-                                            }`}
-                                    >
-                                        <Mail size={16} />
-                                        Private
-                                    </button>
-                                )}
+                                        }
+                                    }}
+                                    theme={theme}
+                                    color="#4F5EFE"
+                                    activeTextColor="#ffffff"
+                                    size="md"
+                                    frame={false}
+                                    className="w-full [&>div]:w-full [&>div>ul]:w-full [&>div>ul>li]:flex-1"
+                                    itemClassName="h-10 flex-1 justify-center !rounded-lg !border-0 px-2 py-0 text-sm"
+                                />
                             </div>
 
                             {protectionType === "password" && (
@@ -483,8 +469,8 @@ export default function Home() {
                                             onChange={(e) => setPassword(e.target.value)}
                                             placeholder="Enter password (min. 4 characters)"
                                             className={`h-11 w-full pl-9 rounded-xl border ${passwordError
-                                                    ? "border-red-500"
-                                                    : "border-zinc-200 dark:border-zinc-700"
+                                                ? "border-red-500"
+                                                : "border-zinc-200 dark:border-zinc-700"
                                                 } bg-white dark:bg-zinc-800 px-4 text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#4F5EFE]`}
                                         />
                                     </div>
@@ -589,9 +575,9 @@ export default function Home() {
                             CGU
                         </button>
                         <div className="mt-2">
-                            © {new Date().getFullYear()} Nova – Libnaus Studio – Developed by{" "}
+                            &copy; {new Date().getFullYear()} Nova  – Developed by{" "}
                             <LinkNext
-                                href="https://bento.me/axeno"
+                                href="https://axeno.me/"
                                 className="underline"
                                 target="_blank"
                             >
@@ -599,7 +585,7 @@ export default function Home() {
                             </LinkNext>
                         </div>
                     </div>
-                </SpotlightCard>
+                </div>
             </main>
             {legalModal && (
                 <LegalModal type={legalModal} onClose={() => setLegalModal(null)} />
