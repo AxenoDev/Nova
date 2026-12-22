@@ -42,10 +42,7 @@ export default function Home() {
     useEffect(() => setMounted(true), []);
     const theme = mounted && resolvedTheme === "light" ? "light" : "dark";
 
-    const baseUrl =
-        mounted
-            ? window.location.origin.replace(/\/$/, "")
-            : "";
+    const baseUrl = process.env.INTERNAL_URL ?? "http://localhost:3000";
 
     const [url, setUrl] = useState("");
     const [customLink, setCustomLink] = useState("");
