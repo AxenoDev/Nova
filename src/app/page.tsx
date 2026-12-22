@@ -383,7 +383,7 @@ export default function Home() {
                                         }`}
                                     style={{ paddingLeft: `${prefixPadding}px` }}
                                 />
-                                {user?.isPremium && (
+                                {!user?.isPremium && (
                                     <div className="absolute inset-0.5 flex items-center justify-center gap-2 bg-white/60 dark:bg-black/60 backdrop-blur-sm rounded-xl opacity-0 hover:opacity-100 transition-opacity cursor-not-allowed px-2 sm:px-4">
                                         <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-zinc-800 dark:text-zinc-200 font-semibold">
                                             <CrownSVG className="sm:w-5 shrink-0" />
